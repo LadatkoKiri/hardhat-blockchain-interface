@@ -1,0 +1,16 @@
+# Встановлення
+npm install
+
+# Компіляція та тести
+npm run compile
+npm test
+
+# Термінал 1: запуск локального блокчейна
+npm run node
+
+# Термінал 2: розгортання контрактів
+npm run deploy:wallet
+npm run deploy:counter
+
+# Термінал 3: запуск вебінтерфейсу
+npm run frontend

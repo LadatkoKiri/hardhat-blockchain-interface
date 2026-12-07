@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardhat Blockchain Interface</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.5/ethers.umd.min.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Segoe UI,sans-serif;background:#0b1020;color:#eef2ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top right,#1c3157,#0b1020 48%);min-height:100vh}
+main{max-width:1050px;margin:auto;padding:34px 20px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(27px,5vw,42px);margin:0 0 8px}.muted{color:#aab7d2}.pill{border:1px solid #35496f;border-radius:999px;padding:9px 13px;font-size:13px}
+button{border:0;border-radius:10px;background:#77a7ff;color:#081225;font-weight:700;padding:11px 15px;cursor:pointer}button:hover{filter:brightness(1.08)}button.secondary{background:#263957;color:#eef2ff}button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:22px}
+.card{background:#131d33;border:1px solid #293b5d;border-radius:16px;padding:19px;box-shadow:0 12px 35px #0003}
+h2{font-size:19px;margin:0 0 15px}label{display:block;font-size:13px;color:#b7c4dc;margin:12px 0 6px}
+input{width:100%;padding:11px 12px;border:1px solid #35496f;border-radius:9px;background:#0b1428;color:#fff;outline:none}
+input:focus{border-color:#77a7ff}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.value{font-size:22px;font-weight:700;margin:8px 0;color:#a9c8ff;overflow-wrap:anywhere}
+#status{white-space:pre-wrap;background:#0b1428;border:1px solid #293b5d;border-radius:12px;padding:13px;margin-top:18px;color:#cbd8ef;min-height:48px}
+small{color:#9cacc8;line-height:1.5}.wide{grid-column:1/-1}.danger{color:#ffce8a}
+</style>
+</head>
+<body><main>
+<div class="top"><div><h1>Blockchain Dashboard</h1><div class="muted">Інтерфейс для взаємодії зі смартконтрактами Hardhat</div></div><div><span class="pill" id="account">Гаманець не підключено</span> <button id="connect">Підключити MetaMask</button></div></div>
+<div class="grid">
+<section class="card wide"><h2>Підключення до контрактів</h2>
+<label>Адреса Wallet</label><input id="walletAddress" placeholder="0x...">
+<label>Адреса Transfer</label><input id="transferAddress" placeholder="0x...">
+<label>Адреса Counter (необов'язково)</label><input id="counterAddress" placeholder="0x...">
+<div class="actions"><button id="save" class="secondary">Зберегти адреси</button></div>
+<small>Для локального запуску адреси з'являться після деплою модулем WalletTransfer та Counter. Після перезапуску локального блокчейна задеплой контракти знову.</small></section>
+<section class="card"><h2>Wallet</h2><div class="muted">Баланс контракту</div><div class="value" id="balance">— ETH</div>
+<label>Сума поповнення (ETH)</label><input id="depositAmount" type="number" min="0.000001" step="any" placeholder="0.01">
+<div class="actions"><button id="deposit">Поповнити Wallet</button><button id="refreshBalance" class="secondary">Оновити баланс</button></div></section>
+<section class="card"><h2>Transfer</h2><div class="muted">Виклик функції sendETH</div>
+<label>Адреса отримувача</label><input id="recipient" placeholder="0x...">
+<label>Сума (ETH)</label><input id="transferAmount" type="number" min="0.000001" step="any" placeholder="0.001">
+<div class="actions"><button id="send">Виконати переказ</button></div>
+<small class="danger">Функція доступна лише власнику контракту Transfer. Використовуйте локальну тестову мережу.</small></section>
+<section class="card"><h2>Counter</h2><div class="muted">Поточне значення</div><div class="value" id="counterValue">—</div>
+<div class="actions"><button id="readCounter" class="secondary">Прочитати</button><button id="incCounter">Збільшити на 1</button></div>
+<label>Збільшити на число</label><input id="increment" type="number" min="1" step="1" placeholder="5">
+<div class="actions"><button id="incBy">Збільшити</button></div></section>
+</div>
+<div id="status">Спочатку запустіть локальний Hardhat node, розгорніть контракти та підключіть MetaMask до мережі Hardhat Local (chain ID 31337).</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const walletAbi=["function getBalance() view returns (uint256)","function setTransfer(address)","event Deposited(address indexed sender,uint256 amount)"];
+const transferAbi=["function sendETH(address payable recipient,uint256 amount)","event TransferRequested(address indexed recipient,uint256 amount)"];
+const counterAbi=["function x() view returns (uint256)","function inc()","function incBy(uint256 by)"];
+let provider, signer;
+function status(msg){$("status").textContent=msg}
+function addr(id){const a=$(id).value.trim();if(!ethers.isAddress(a))throw new Error("Перевірте адресу контракту/отримувача: "+id);return a}
+function contracts(){if(!signer)throw new Error("Спочатку підключіть MetaMask");return {
+wallet:new ethers.Contract(addr("walletAddress"),walletAbi,signer),
+transfer:new ethers.Contract(addr("transferAddress"),transferAbi,signer),
+counter:new ethers.Contract(addr("counterAddress"),counterAbi,signer)}}
+async function tx(label,promise){try{status(label+"…");const t=await promise;status("Транзакцію надіслано: "+t.hash+"\nОчікуємо підтвердження…");await t.wait();status(label+" — успішно!\nХеш: "+t.hash)}catch(e){status("Помилка: "+(e.shortMessage||e.reason||e.message))}}
+$("connect").onclick=async()=>{try{if(!window.ethereum)throw new Error("MetaMask не знайдено. Встановіть розширення MetaMask.");provider=new ethers.BrowserProvider(window.ethereum);await provider.send("eth_requestAccounts",[]);signer=await provider.getSigner();const network=await provider.getNetwork();$("account").textContent=await signer.getAddress();status("Гаманець підключено. Chain ID: "+network.chainId+". Переконайтеся, що вибрана потрібна мережа.");}catch(e){status("Помилка підключення: "+e.message)}};
+$("save").onclick=()=>{localStorage.setItem("walletAddress",$("walletAddress").value.trim());localStorage.setItem("transferAddress",$("transferAddress").value.trim());localStorage.setItem("counterAddress",$("counterAddress").value.trim());status("Адреси збережено у браузері.")};
+["walletAddress","transferAddress","counterAddress"].forEach(id=>$(id).value=localStorage.getItem(id)||"");
+$("refreshBalance").onclick=async()=>{try{const c=contracts();const b=await c.wallet.getBalance();$("balance").textContent=ethers.formatEther(b)+" ETH"}catch(e){status("Помилка: "+e.message)}};
+$("deposit").onclick=async()=>{try{const c=contracts(),amount=$("depositAmount").value;if(!(Number(amount)>0))throw new Error("Вкажіть суму більше нуля");await tx("Поповнення Wallet",signer.sendTransaction({to:addr("walletAddress"),value:ethers.parseEther(amount)}));$("refreshBalance").click()}catch(e){status("Помилка: "+e.message)}};
+$("send").onclick=async()=>{try{const c=contracts(),amount=$("transferAmount").value;if(!(Number(amount)>0))throw new Error("Вкажіть суму більше нуля");await tx("Переказ через Transfer",c.transfer.sendETH(addr("recipient"),ethers.parseEther(amount)));$("refreshBalance").click()}catch(e){status("Помилка: "+e.message)}};
+$("readCounter").onclick=async()=>{try{$("counterValue").textContent=(await contracts()).counter.x().then(String)}catch(e){status("Помилка: "+e.message)}};
+$("incCounter").onclick=async()=>{try{const c=contracts();await tx("Збільшення Counter",c.counter.inc());$("counterValue").textContent=String(await c.counter.x())}catch(e){status("Помилка: "+e.message)}};
+$("incBy").onclick=async()=>{try{const n=BigInt($("increment").value);if(n<=0n)throw new Error("Введіть число більше нуля");const c=contracts();await tx("Збільшення Counter на "+n,c.counter.incBy(n));$("counterValue").textContent=String(await c.counter.x())}catch(e){status("Помилка: "+e.message)}};
+</script></body></html>

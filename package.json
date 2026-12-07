@@ -1,0 +1,27 @@
+{
+  "name": "hardhat-blockchain-interface",
+  "version": "1.0.0",
+  "description": "Hardhat project with a browser interface for Wallet, Transfer and Counter contracts",
+  "main": "index.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node --hostname 127.0.0.1",
+    "deploy:wallet": "hardhat ignition deploy ignition/modules/WalletTransfer.ts --network localhost",
+    "deploy:counter": "hardhat ignition deploy ignition/modules/Counter.ts --network localhost",
+    "frontend": "python -m http.server 5500 --directory frontend"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ignition": "^3.1.10",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@types/node": "^22.20.7",
+    "forge-std": "github:foundry-rs/forge-std#v1.17.0",
+    "hardhat": "^3.23.0",
+    "typescript": "~6.0.3",
+    "viem": "^2.58.8"
+  }
+}
